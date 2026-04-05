@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Соотнеси героя и город (Хаотичный пазл)</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #fdf5e6;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .board {
+            position: relative;
+            width: 100%;
+            flex-grow: 1;
+            overflow: hidden;
+            background-image: radial-gradient(#e6dcb8 1px, transparent 0);
+            background-size: 40px 40px;
+        }
+
+        /* --- ОБНОВЛЕНО: Размер карточек --- */
+        .card {
+            position: absolute;
+            width: 180px; /* Было 140px */
+            height: 180px; /* Было 140px */
+            background-color: #fff;
+            border-radius: 12px;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.15);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 12px;
+            box-sizing: border-box;
+            cursor: grab;
+            transition: transform 0.1s;
+            touch-action: none;
+            border: 3px solid transparent;
+        }
+
+        .card:active {
+            cursor: grabbing;
+        }
+
+        .card img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            pointer-events: none;
+        }
+
+        /* --- ОБНОВЛЕНО: Скрепка чуть больше --- */
+        .pin {
+            position: absolute;
+            top: -8px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            box-shadow: inset -2px -2px 4px rgba(0,0,0,0.3), 0 2px 4px rgba(0,0,0,0.2);
+            z-index: 5;
+        }
+        .pin.blue { background-color: #2196f3; }
+        .pin.orange { background-color: #ff9800; }
+
+        .card.is-char.snapped::after {
+            content: '';
+            position: absolute;
+            bottom: -20px;
+            left: 20%;
+            width: 60%;
+            height: 30px;
+            background-color: rgba(255, 255, 255, 0.7);
+            border: 1px solid rgba(200, 200, 200, 0.5);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        .check-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 70px;
+            height: 70px;
+            background-color: #1e88e5;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            font-size: 30px;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: transform 0.2s, background-color 0.2s;
+            z-index: 100;
+        }
+
+        .check-btn:hover {
+            background-color: #1565c0;
+            transform: scale(1.1);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .error { border-color: #e53935 !important; animation: shake 0.3s ease-in-out; }
+        .success { border-color: #43a047 !important; }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            visibility: hidden;
+            opacity: 0;
+            transition: visibility 0s, opacity 0.3s;
+            z-index: 1000;
+        }
+        .modal-overlay.active { visibility: visible; opacity: 1; }
+        .modal {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            max-width: 400px;
+        }
+        .modal h2 { margin-top: 0; color: #333; font-size: 22px;}
+        .modal button {
+            margin-top: 20px;
+            padding: 10px 30px;
+            font-size: 18px;
+            background-color: #f5f5f5;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="board" id="board">
+        <div class="card is-char" data-type="char" data-match="textoria" id="char-1">
+            <div class="pin blue"></div>
+            <img src="тексти.png" alt="Текси">
+        </div>
+        <div class="card is-char" data-type="char" data-match="interpolis" id="char-2">
+            <div class="pin blue"></div>
+            <img src="итери.png" alt="Итери">
+        </div>
+        <div class="card is-char" data-type="char" data-match="artville" id="char-3">
+            <div class="pin blue"></div>
+            <img src="арти.png" alt="Арти">
+        </div>
+        <div class="card is-char" data-type="char" data-match="vizualit" id="char-4">
+            <div class="pin blue"></div>
+            <img src="вижн.png" alt="Вижн">
+        </div>
+
+        <div class="card is-city" data-type="city" data-match="textoria" id="city-1">
+            <div class="pin orange"></div>
+            <img src="текствиль.png" alt="Текстория">
+        </div>
+        <div class="card is-city" data-type="city" data-match="interpolis" id="city-2">
+            <div class="pin orange"></div>
+            <img src="интерполис.png" alt="Интерполис">
+        </div>
+        <div class="card is-city" data-type="city" data-match="artville" id="city-3">
+            <div class="pin orange"></div>
+            <img src="артвиль.png" alt="Артвиль">
+        </div>
+        <div class="card is-city" data-type="city" data-match="vizualit" id="city-4">
+            <div class="pin orange"></div>
+            <img src="визуалит.png" alt="Визуалит">
+        </div>
+    </div>
+
+    <button class="check-btn" onclick="checkAnswers()">✓</button>
+
+    <div class="modal-overlay" id="successModal">
+        <div class="modal">
+            <h2>Здорово, ты нашел правильное решение! Ты молодец!</h2>
+            <button onclick="closeModal()">OK</button>
+        </div>
+    </div>
+
+    <script>
+        const board = document.getElementById('board');
+        const cards = document.querySelectorAll('.card');
+        
+        let isDragging = false;
+        let currentCard = null;
+        let startX, startY, initialLeft, initialTop;
+        let highestZIndex = 10;
+
+        function scatterCards() {
+            const boardRect = board.getBoundingClientRect();
+            cards.forEach(card => {
+                // --- ОБНОВЛЕНО: Отступы для разброса с учетом нового размера (180px) ---
+                const maxLeft = boardRect.width - 200; 
+                const maxTop = boardRect.height - 220;
+                
+                card.style.left = Math.max(20, Math.random() * maxLeft) + 'px';
+                card.style.top = Math.max(20, Math.random() * maxTop) + 'px';
+                
+                const rotation = Math.random() * 30 - 15;
+                card.style.transform = `rotate(${rotation}deg)`;
+                card.dataset.baseRotation = rotation; 
+            });
+        }
+        scatterCards();
+
+        cards.forEach(card => {
+            card.addEventListener('pointerdown', startDrag);
+        });
+
+        board.addEventListener('pointermove', drag);
+        board.addEventListener('pointerup', endDrag);
+        board.addEventListener('pointerleave', endDrag);
+
+        function startDrag(e) {
+            isDragging = true;
+            currentCard = this;
+            
+            if (currentCard.parentElement !== board) {
+                const city = currentCard.parentElement;
+                const rect = currentCard.getBoundingClientRect();
+                const boardRect = board.getBoundingClientRect();
+                
+                board.appendChild(currentCard);
+                currentCard.style.left = (rect.left - boardRect.left) + 'px';
+                currentCard.style.top = (rect.top - boardRect.top) + 'px';
+                currentCard.classList.remove('snapped');
+                city.classList.remove('snapped-parent');
+                
+                currentCard.style.transform = `rotate(${currentCard.dataset.baseRotation}deg)`;
+            }
+
+            highestZIndex++;
+            currentCard.style.zIndex = highestZIndex;
+
+            startX = e.clientX;
+            startY = e.clientY;
+            initialLeft = parseFloat(currentCard.style.left || 0);
+            initialTop = parseFloat(currentCard.style.top || 0);
+
+            currentCard.classList.remove('error', 'success');
+            
+            if (currentCard.parentElement === board) {
+                currentCard.style.transform = 'rotate(0deg) scale(1.05)';
+            }
+        }
+
+        function drag(e) {
+            if (!isDragging || !currentCard) return;
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+            currentCard.style.left = initialLeft + dx + 'px';
+            currentCard.style.top = initialTop + dy + 'px';
+        }
+
+        function endDrag(e) {
+            if (!isDragging || !currentCard) return;
+            isDragging = false;
+
+            if (currentCard.parentElement === board) {
+                currentCard.style.transform = `rotate(${currentCard.dataset.baseRotation}deg) scale(1)`;
+                checkSnap(currentCard);
+            }
+            
+            currentCard = null;
+        }
+
+        function checkSnap(dragged) {
+            const isChar = dragged.dataset.type === 'char';
+            const targets = document.querySelectorAll(`.card[data-type="${isChar ? 'city' : 'char'}"]`);
+            
+            const draggedRect = dragged.getBoundingClientRect();
+
+            for (let target of targets) {
+                if (!isChar && target.children.length > 2) continue;
+
+                const targetRect = target.getBoundingClientRect();
+
+                const dx = (draggedRect.left + draggedRect.width/2) - (targetRect.left + targetRect.width/2);
+                
+                let dy;
+                if (isChar) {
+                    dy = draggedRect.bottom - targetRect.top;
+                } else {
+                    dy = targetRect.top - draggedRect.bottom;
+                }
+
+                const distance = Math.sqrt(dx*dx + dy*dy);
+
+                // --- ОБНОВЛЕНО: Радиус срабатывания магнита увеличен из-за большего размера карточек ---
+                if (distance < 80) { 
+                    snapTogether(
+                        isChar ? dragged : target, 
+                        isChar ? target : dragged  
+                    );
+                    break;
+                }
+            }
+        }
+
+        function snapTogether(char, city) {
+            city.appendChild(char);
+            
+            char.style.position = 'absolute';
+            char.style.left = '-3px'; 
+            // --- ОБНОВЛЕНО: Компенсация высоты для приклеивания сверху (180px) ---
+            char.style.top = '-180px'; 
+            char.style.transform = 'rotate(0deg)'; 
+            city.style.transform = 'rotate(0deg)'; 
+            
+            char.classList.add('snapped'); 
+            city.classList.add('snapped-parent');
+        }
+
+        function checkAnswers() {
+            const cities = document.querySelectorAll('.card[data-type="city"]');
+            let allCorrect = true;
+            let totalSnapped = 0;
+
+            cities.forEach(city => {
+                const char = city.querySelector('.card[data-type="char"]');
+                
+                if (char) {
+                    totalSnapped++;
+                    if (city.dataset.match === char.dataset.match) {
+                        city.classList.add('success');
+                        char.classList.add('success');
+                    } else {
+                        city.classList.add('error');
+                        char.classList.add('error');
+                        allCorrect = false;
+                        setTimeout(() => {
+                            city.classList.remove('error');
+                            char.classList.remove('error');
+                        }, 500);
+                    }
+                } else {
+                    allCorrect = false;
+                }
+            });
+
+            if (allCorrect && totalSnapped === 4) {
+                document.getElementById('successModal').classList.add('active');
+            } else if (totalSnapped < 4) {
+                alert('Не все пары соединены!');
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('successModal').classList.remove('active');
+        }
+    </script>
+</body>
+</html>
